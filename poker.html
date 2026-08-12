@@ -1,0 +1,729 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Poker Ledger</title>
+<style>
+  :root{
+    --bg:#0d1014; --card:#151a21; --card2:#1c222b; --line:#28303c;
+    --text:#e6edf3; --muted:#8b98a9; --accent:#2ea86a; --accent-d:#247a50;
+    --pos:#3fb950; --neg:#f85149; --gold:#e3b341;
+    --r:12px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--text);
+    font:15px/1.45 ui-sans-serif,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-text-size-adjust:100%;
+    padding-bottom:40px;
+  }
+  #app{max-width:720px;margin:0 auto;padding:0 14px}
+  header{padding:18px 2px 12px;display:flex;align-items:baseline;gap:10px}
+  header h1{margin:0;font-size:20px;letter-spacing:.3px}
+  header h1 span{color:var(--gold)}
+  header .sub{color:var(--muted);font-size:12px}
+
+  nav{
+    position:sticky;top:0;z-index:10;background:var(--bg);
+    display:flex;gap:6px;padding:8px 0 10px;border-bottom:1px solid var(--line);margin-bottom:14px;
+    overflow-x:auto;
+  }
+  nav button{
+    flex:1 0 auto;background:var(--card);color:var(--muted);border:1px solid var(--line);
+    padding:9px 12px;border-radius:999px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;
+  }
+  nav button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  nav button .badge{
+    display:inline-block;min-width:18px;padding:0 5px;margin-left:5px;border-radius:9px;
+    background:rgba(255,255,255,.18);font-size:11px
+  }
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
+  .card h2{margin:0 0 4px;font-size:15px}
+  .card h2 .r{float:right;font-weight:400;color:var(--muted);font-size:13px}
+  .hint{color:var(--muted);font-size:12.5px;margin:0 0 12px}
+  .sec-title{font-size:11px;letter-spacing:.9px;text-transform:uppercase;color:var(--muted);margin:18px 2px 8px;font-weight:700}
+
+  input,select,button{font-family:inherit;font-size:15px}
+  input[type=text],input[type=number],select{
+    background:var(--card2);border:1px solid var(--line);color:var(--text);
+    padding:10px 11px;border-radius:9px;width:100%;outline:none;
+  }
+  input:focus,select:focus{border-color:var(--accent)}
+  input::placeholder{color:#5d6875}
+  label.fl{display:block;font-size:12px;color:var(--muted);margin:0 0 5px}
+
+  .btn{
+    background:var(--accent);color:#fff;border:0;padding:11px 16px;border-radius:9px;
+    font-weight:650;cursor:pointer;
+  }
+  .btn:active{transform:translateY(1px)}
+  .btn.block{width:100%;display:block;padding:14px;font-size:16px}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--text)}
+  .btn.sm{padding:7px 11px;font-size:13px;border-radius:8px}
+  .btn.danger{background:transparent;border:1px solid #55282a;color:var(--neg)}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .row{display:flex;gap:8px;align-items:center}
+  .row.wrap{flex-wrap:wrap}
+  .grow{flex:1;min-width:0}
+
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{
+    background:var(--card2);border:1px solid var(--line);color:var(--muted);
+    padding:8px 13px;border-radius:999px;cursor:pointer;font-size:14px;font-weight:600;
+  }
+  .chip.on{background:rgba(46,168,106,.16);border-color:var(--accent);color:var(--text)}
+
+  .prow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .prow:last-child{border-bottom:0}
+  .av{
+    width:34px;height:34px;flex:0 0 34px;border-radius:50%;display:grid;place-items:center;
+    font-size:13px;font-weight:700;color:#fff;background:var(--accent-d);
+  }
+  .nm{font-weight:600}
+  .sm-m{font-size:12px;color:var(--muted)}
+  .amt{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
+  .pos{color:var(--pos)} .neg{color:var(--neg)} .zero{color:var(--muted)}
+  .w110{width:118px;flex:0 0 118px}
+  .w96{width:96px;flex:0 0 96px}
+
+  .total{
+    display:flex;justify-content:space-between;align-items:center;
+    background:var(--card2);border-radius:10px;padding:12px 14px;margin-top:12px
+  }
+  .total .k{color:var(--muted);font-size:13px}
+  .total .v{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+
+  .settle{
+    display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--line);
+    border-radius:10px;background:var(--card2);margin-bottom:8px;flex-wrap:wrap
+  }
+  .settle .arrow{color:var(--muted);font-size:13px}
+  .settle .who{font-weight:650}
+
+  .ok{color:var(--pos)} .warn{color:var(--gold)} .bad{color:var(--neg)}
+  .banner{
+    background:rgba(46,168,106,.13);border:1px solid var(--accent-d);color:#b6e8cd;
+    padding:11px 13px;border-radius:10px;margin-bottom:12px;font-size:13.5px
+  }
+  .empty{color:var(--muted);text-align:center;padding:26px 10px;font-size:14px}
+  details{border:1px solid var(--line);border-radius:10px;margin-bottom:8px;background:var(--card2)}
+  details summary{padding:11px 13px;cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:10px}
+  details summary::-webkit-details-marker{display:none}
+  details .body{padding:0 13px 12px}
+  footer{margin:26px 0 10px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  footer button{background:none;border:0;color:var(--muted);font-size:12px;cursor:pointer;text-decoration:underline}
+  hr.sep{border:0;border-top:1px solid var(--line);margin:14px 0}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>♠ Poker <span>Ledger</span></h1>
+    <div class="sub">buy-ins &amp; settlements</div>
+  </header>
+  <nav id="tabs"></nav>
+  <main id="main"></main>
+  <footer>
+    <button data-act="export">Export backup</button>
+    <button data-act="import">Import backup</button>
+    <button data-act="wipe">Reset everything</button>
+  </footer>
+</div>
+<input type="file" id="importFile" accept="application/json" hidden>
+
+<script>
+(function(){
+"use strict";
+
+/* ---------------- storage ---------------- */
+const KEY = "pokerLedger.v1";
+const EPS = 0.005;
+
+function blank(){ return { players:[], games:[], payments:[], current:null, defaultBuyIn:500 }; }
+
+function load(){
+  try{
+    const raw = localStorage.getItem(KEY);
+    if(!raw) return blank();
+    const s = JSON.parse(raw);
+    return Object.assign(blank(), s);
+  }catch(e){ return blank(); }
+}
+function save(){
+  try{ localStorage.setItem(KEY, JSON.stringify(S)); }
+  catch(e){ alert("Could not save to this browser's storage: " + e.message); }
+}
+
+let S = load();
+let ui = { tab:"game", stage:(S.current ? "live" : "setup"), endMode:"cash", sel:{}, cash:{}, banner:"" };
+
+/* ---------------- helpers ---------------- */
+const uid  = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+const r2   = n => Math.round((n + Number.EPSILON) * 100) / 100;
+const num  = v => { const n = parseFloat(v); return isFinite(n) ? n : 0; };
+const esc  = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt  = n => "₹" + (Math.abs(r2(n))).toLocaleString("en-IN",{maximumFractionDigits:2});
+const sign = n => (n > EPS ? "+" : n < -EPS ? "−" : "") + fmt(n);
+const cls  = n => n > EPS ? "pos" : n < -EPS ? "neg" : "zero";
+const P    = id => S.players.find(p => p.id === id) || {id, name:"(deleted)"};
+const nameOf = id => P(id).name;
+const initials = n => n.trim().split(/\s+/).slice(0,2).map(w => w[0]).join("").toUpperCase() || "?";
+const dateStr = ts => new Date(ts).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"});
+const av = id => `<div class="av" style="background:${color(id)}">${esc(initials(nameOf(id)))}</div>`;
+function color(id){
+  let h = 0; for(const c of String(id)) h = (h * 31 + c.charCodeAt(0)) % 360;
+  return `hsl(${h} 42% 34%)`;
+}
+
+/* ------------- the ledger core ------------- */
+// Net position of every player across ALL history.
+//   > 0  => the group owes them that much (creditor)
+//   < 0  => they owe the group that much (debtor)
+function balances(){
+  const b = {};
+  S.players.forEach(p => b[p.id] = 0);
+  for(const g of S.games)
+    for(const e of g.entries)
+      b[e.pid] = (b[e.pid] || 0) + (num(e.cashOut) - num(e.buyIn));
+  for(const t of S.payments){
+    b[t.from] = (b[t.from] || 0) + num(t.amount);   // paying cash settles what you owed
+    b[t.to]   = (b[t.to]   || 0) - num(t.amount);   // receiving cash reduces what you're owed
+  }
+  Object.keys(b).forEach(k => b[k] = r2(b[k]));
+  return b;
+}
+
+// Minimum-transfer settlement. Because it runs on NET balances, an old debt
+// owed to you is automatically redirected to whoever you owe now.
+function settle(b){
+  const debt = [], cred = [];
+  for(const id in b){
+    if(b[id] < -EPS) debt.push({id, amt:-b[id]});
+    else if(b[id] > EPS) cred.push({id, amt:b[id]});
+  }
+  debt.sort((x,y) => y.amt - x.amt);
+  cred.sort((x,y) => y.amt - x.amt);
+  const out = [];
+  let i = 0, j = 0;
+  while(i < debt.length && j < cred.length){
+    const amt = Math.min(debt[i].amt, cred[j].amt);
+    if(amt > EPS) out.push({from:debt[i].id, to:cred[j].id, amount:r2(amt)});
+    debt[i].amt -= amt; cred[j].amt -= amt;
+    if(debt[i].amt <= EPS) i++;
+    if(cred[j].amt <= EPS) j++;
+  }
+  return out;
+}
+
+const openCount = () => settle(balances()).length;
+
+/* ---------------- render ---------------- */
+const $ = s => document.querySelector(s);
+const main = $("#main");
+
+function render(){
+  const n = openCount();
+  $("#tabs").innerHTML = [
+    ["game","Game"],
+    ["balances","Balances" + (n ? `<span class="badge">${n}</span>` : "")],
+    ["history","History"],
+    ["players","Players"]
+  ].map(([k,l]) => `<button data-tab="${k}" class="${ui.tab===k?"on":""}">${l}</button>`).join("");
+
+  main.innerHTML =
+    (ui.banner ? `<div class="banner">${ui.banner}</div>` : "") +
+    ({game:renderGame, balances:renderBalances, history:renderHistory, players:renderPlayers}[ui.tab])();
+  ui.banner = "";
+}
+
+/* ---------- TAB: game ---------- */
+function renderGame(){
+  if(!S.current) return renderSetup();
+  return ui.stage === "end" ? renderEnd() : renderLive();
+}
+
+function renderSetup(){
+  const roster = S.players.filter(p => !p.archived);
+  return `
+  <div class="card">
+    <h2>New game</h2>
+    <p class="hint">Pick who's playing, set each buy-in, then start.</p>
+    ${roster.length ? `<div class="chips">${roster.map(p => `
+      <div class="chip ${ui.sel[p.id]!==undefined?"on":""}" data-act="toggle" data-id="${p.id}">${esc(p.name)}</div>`).join("")}
+    </div>` : `<div class="empty">No players yet — add some below.</div>`}
+
+    <div class="row" style="margin-top:12px">
+      <input class="grow" type="text" id="newName" placeholder="Add a new player by name" autocomplete="off">
+      <button class="btn" data-act="addPlayer">Add</button>
+    </div>
+  </div>
+
+  ${Object.keys(ui.sel).length ? `
+  <div class="card">
+    <h2>Buy-ins <span class="r">${Object.keys(ui.sel).length} playing</span></h2>
+    <div class="row" style="margin:10px 0 4px">
+      <input class="grow" type="number" inputmode="decimal" id="allBuy" placeholder="Set same buy-in for everyone" value="${S.defaultBuyIn}">
+      <button class="btn ghost sm" data-act="applyAll">Apply</button>
+    </div>
+    <hr class="sep">
+    ${Object.keys(ui.sel).map(id => `
+      <div class="prow">
+        ${av(id)}
+        <div class="grow nm">${esc(nameOf(id))}</div>
+        <input class="w110" type="number" inputmode="decimal" data-buy="${id}" value="${ui.sel[id]}" placeholder="0">
+      </div>`).join("")}
+    <div class="total"><span class="k">Total pot</span><span class="v" id="setupTotal">${fmt(sumSel())}</span></div>
+    <button class="btn block" style="margin-top:12px" data-act="start">Start game</button>
+  </div>` : ""}
+  `;
+}
+const sumSel = () => Object.values(ui.sel).reduce((a,b) => a + num(b), 0);
+
+function renderLive(){
+  const g = S.current;
+  const pot = g.entries.reduce((a,e) => a + num(e.buyIn), 0);
+  const others = S.players.filter(p => !p.archived && !g.entries.some(e => e.pid === p.id));
+  return `
+  <div class="card">
+    <h2>Game in progress <span class="r">${dateStr(g.ts)}</span></h2>
+    <p class="hint">Tap <b>+${fmt(S.defaultBuyIn)}</b> for a re-buy, or edit any amount directly.</p>
+    ${g.entries.map(e => `
+      <div class="prow">
+        ${av(e.pid)}
+        <div class="grow"><div class="nm">${esc(nameOf(e.pid))}</div></div>
+        <button class="btn ghost sm" data-act="rebuy" data-id="${e.pid}">+${fmt(S.defaultBuyIn)}</button>
+        <input class="w96" type="number" inputmode="decimal" data-live="${e.pid}" value="${e.buyIn}">
+        <button class="btn sm danger" data-act="dropPlayer" data-id="${e.pid}">✕</button>
+      </div>`).join("")}
+    <div class="total"><span class="k">Total buy-ins on the table</span><span class="v" id="livePot">${fmt(pot)}</span></div>
+  </div>
+
+  ${others.length ? `
+  <div class="card">
+    <h2>Late joiner?</h2>
+    <div class="chips" style="margin-top:8px">
+      ${others.map(p => `<div class="chip" data-act="joinLate" data-id="${p.id}">+ ${esc(p.name)}</div>`).join("")}
+    </div>
+  </div>` : ""}
+
+  <button class="btn block" data-act="toEnd">End game &amp; enter results</button>
+  <button class="btn ghost block" style="margin-top:8px" data-act="cancelGame">Cancel this game</button>
+  `;
+}
+
+function renderEnd(){
+  const g = S.current;
+  const pot = g.entries.reduce((a,e) => a + num(e.buyIn), 0);
+  const isCash = ui.endMode === "cash";
+  return `
+  <div class="card">
+    <h2>Results <span class="r">pot ${fmt(pot)}</span></h2>
+    <p class="hint">${isCash
+      ? "Enter the cash each player walked away with."
+      : "Enter each player's profit or loss. Use a minus sign for a loss (e.g. -300)."}</p>
+    <div class="chips" style="margin-bottom:12px">
+      <div class="chip ${isCash?"on":""}" data-act="mode" data-m="cash">Final cash-out</div>
+      <div class="chip ${!isCash?"on":""}" data-act="mode" data-m="net">Won / lost</div>
+    </div>
+    ${g.entries.map(e => `
+      <div class="prow">
+        ${av(e.pid)}
+        <div class="grow">
+          <div class="nm">${esc(nameOf(e.pid))}</div>
+          <div class="sm-m">bought in ${fmt(e.buyIn)}</div>
+        </div>
+        <div class="amt ${cls(rowNet(e))} w96" style="text-align:right" data-net="${e.pid}">${sign(rowNet(e))}</div>
+        <input class="w110" type="number" inputmode="decimal" data-cash="${e.pid}"
+               value="${ui.cash[e.pid] !== undefined ? ui.cash[e.pid] : ""}"
+               placeholder="${isCash ? "0" : "+ / −"}">
+      </div>`).join("")}
+    <div class="total">
+      <span class="k">${isCash ? "Chips counted" : "Wins + losses"}</span>
+      <span class="v" id="endCheck">${endCheckHTML()}</span>
+    </div>
+    <button class="btn block" style="margin-top:12px" data-act="finish">Save game &amp; settle up</button>
+    <button class="btn ghost block" style="margin-top:8px" data-act="backLive">← Back</button>
+  </div>`;
+}
+function rowNet(e){
+  const v = ui.cash[e.pid];
+  if(v === undefined || v === "") return 0;
+  return ui.endMode === "cash" ? num(v) - num(e.buyIn) : num(v);
+}
+function endDiff(){
+  // how far the entered numbers are from reconciling
+  return r2(S.current.entries.reduce((a,e) => a + rowNet(e), 0));
+}
+function endCheckHTML(){
+  const d = endDiff();
+  if(Math.abs(d) < EPS) return `<span class="ok">balanced ✓</span>`;
+  return `<span class="${Math.abs(d) < EPS ? "ok" : "warn"}">${d > 0 ? "+" : "−"}${fmt(d)} off</span>`;
+}
+
+/* ---------- TAB: balances ---------- */
+function renderBalances(){
+  const b = balances();
+  const plan = settle(b);
+  const people = S.players
+    .filter(p => !p.archived || Math.abs(b[p.id] || 0) > EPS)
+    .sort((x,y) => (b[y.id] || 0) - (b[x.id] || 0));
+
+  return `
+  <div class="card">
+    <h2>Who pays whom <span class="r">${plan.length} transfer${plan.length===1?"":"s"}</span></h2>
+    <p class="hint">Carried over from every game so far. Old debts are automatically redirected —
+      if someone owes you and you owe someone else, they just pay them directly.</p>
+    ${plan.length ? plan.map(t => `
+      <div class="settle">
+        ${av(t.from)}
+        <div class="grow">
+          <span class="who">${esc(nameOf(t.from))}</span>
+          <span class="arrow"> pays </span>
+          <span class="who">${esc(nameOf(t.to))}</span>
+        </div>
+        <div class="amt">${fmt(t.amount)}</div>
+        <button class="btn sm" data-act="paid" data-from="${t.from}" data-to="${t.to}" data-amt="${t.amount}">Paid</button>
+      </div>`).join("")
+    : `<div class="empty">All square. Nobody owes anybody. ♠</div>`}
+  </div>
+
+  <div class="card">
+    <h2>Standings</h2>
+    <p class="hint">Lifetime net across all recorded games and payments.</p>
+    ${people.length ? people.map(p => `
+      <div class="prow">
+        ${av(p.id)}
+        <div class="grow">
+          <div class="nm">${esc(p.name)}</div>
+          <div class="sm-m">${b[p.id] > EPS ? "is owed" : b[p.id] < -EPS ? "owes" : "settled up"}</div>
+        </div>
+        <div class="amt ${cls(b[p.id])}">${sign(b[p.id])}</div>
+      </div>`).join("") : `<div class="empty">No players yet.</div>`}
+  </div>
+
+  <div class="card">
+    <h2>Record a payment</h2>
+    <p class="hint">Someone handed over cash outside the settlement list? Log it here.</p>
+    <div class="row wrap">
+      <div class="grow" style="min-width:120px"><label class="fl">From</label>${sel("payFrom")}</div>
+      <div class="grow" style="min-width:120px"><label class="fl">To</label>${sel("payTo")}</div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <div class="grow"><label class="fl">Amount</label><input type="number" inputmode="decimal" id="payAmt" placeholder="0"></div>
+      <button class="btn" style="align-self:flex-end" data-act="pay">Record</button>
+    </div>
+  </div>`;
+}
+function sel(id){
+  return `<select id="${id}">${S.players.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("")}</select>`;
+}
+
+/* ---------- TAB: history ---------- */
+function renderHistory(){
+  const games = S.games.slice().reverse();
+  const pays  = S.payments.slice().reverse();
+  return `
+  <div class="sec-title">Games</div>
+  ${games.length ? games.map(g => {
+    const pot = g.entries.reduce((a,e) => a + num(e.buyIn), 0);
+    return `
+    <details>
+      <summary>
+        <span><b>${dateStr(g.ts)}</b> <span class="sm-m">· ${g.entries.length} players</span></span>
+        <span class="amt sm-m">pot ${fmt(pot)}</span>
+      </summary>
+      <div class="body">
+        ${g.entries.slice().sort((a,b) => (b.cashOut-b.buyIn)-(a.cashOut-a.buyIn)).map(e => `
+          <div class="prow">
+            ${av(e.pid)}
+            <div class="grow">
+              <div class="nm">${esc(nameOf(e.pid))}</div>
+              <div class="sm-m">in ${fmt(e.buyIn)} · out ${fmt(e.cashOut)}</div>
+            </div>
+            <div class="amt ${cls(e.cashOut-e.buyIn)}">${sign(e.cashOut-e.buyIn)}</div>
+          </div>`).join("")}
+        <button class="btn sm danger" style="margin-top:10px" data-act="delGame" data-id="${g.id}">Delete this game</button>
+      </div>
+    </details>`;
+  }).join("") : `<div class="empty">No games recorded yet.</div>`}
+
+  <div class="sec-title">Payments</div>
+  ${pays.length ? pays.map(t => `
+    <div class="settle">
+      ${av(t.from)}
+      <div class="grow">
+        <span class="who">${esc(nameOf(t.from))}</span> <span class="arrow">paid</span>
+        <span class="who">${esc(nameOf(t.to))}</span>
+        <div class="sm-m">${dateStr(t.ts)}</div>
+      </div>
+      <div class="amt">${fmt(t.amount)}</div>
+      <button class="btn sm danger" data-act="delPay" data-id="${t.id}">✕</button>
+    </div>`).join("") : `<div class="empty">No payments recorded yet.</div>`}
+  `;
+}
+
+/* ---------- TAB: players ---------- */
+function renderPlayers(){
+  const b = balances();
+  const played = id => S.games.filter(g => g.entries.some(e => e.pid === id)).length;
+  return `
+  <div class="card">
+    <h2>Add a player</h2>
+    <div class="row" style="margin-top:10px">
+      <input class="grow" type="text" id="newName2" placeholder="Name" autocomplete="off">
+      <button class="btn" data-act="addPlayer2">Add</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Roster <span class="r">${S.players.length} total</span></h2>
+    ${S.players.length ? S.players.map(p => `
+      <div class="prow">
+        ${av(p.id)}
+        <div class="grow">
+          <div class="nm">${esc(p.name)} ${p.archived ? '<span class="sm-m">· archived</span>' : ""}</div>
+          <div class="sm-m">${played(p.id)} games · net <span class="${cls(b[p.id])}">${sign(b[p.id])}</span></div>
+        </div>
+        <button class="btn ghost sm" data-act="rename" data-id="${p.id}">Rename</button>
+        <button class="btn sm danger" data-act="delPlayer" data-id="${p.id}">${p.archived ? "Unarchive" : "Remove"}</button>
+      </div>`).join("") : `<div class="empty">Nobody on the roster yet.</div>`}
+  </div>
+  <div class="card">
+    <h2>Default buy-in</h2>
+    <p class="hint">Used for the re-buy button and pre-filled on new games.</p>
+    <div class="row">
+      <input class="grow" type="number" inputmode="decimal" id="defBuy" value="${S.defaultBuyIn}">
+      <button class="btn" data-act="setDefault">Save</button>
+    </div>
+  </div>`;
+}
+
+/* ---------------- actions ---------------- */
+function addPlayer(name){
+  name = (name || "").trim();
+  if(!name) return null;
+  const dupe = S.players.find(p => p.name.toLowerCase() === name.toLowerCase());
+  if(dupe){
+    if(dupe.archived){ dupe.archived = false; save(); return dupe.id; }
+    alert(name + " is already on the roster.");
+    return null;
+  }
+  const p = {id:uid(), name};
+  S.players.push(p); save();
+  return p.id;
+}
+
+document.addEventListener("click", function(ev){
+  const tabBtn = ev.target.closest("[data-tab]");
+  if(tabBtn){ ui.tab = tabBtn.dataset.tab; render(); return; }
+
+  const el = ev.target.closest("[data-act]");
+  if(!el) return;
+  const a = el.dataset.act, id = el.dataset.id;
+
+  /* --- setup --- */
+  if(a === "toggle"){
+    if(ui.sel[id] !== undefined) delete ui.sel[id];
+    else ui.sel[id] = S.defaultBuyIn;
+    render();
+  }
+  else if(a === "addPlayer"){
+    const inp = $("#newName"), nid = addPlayer(inp.value);
+    if(nid) ui.sel[nid] = S.defaultBuyIn;
+    inp.value = ""; render();
+  }
+  else if(a === "applyAll"){
+    const v = num($("#allBuy").value);
+    Object.keys(ui.sel).forEach(k => ui.sel[k] = v);
+    S.defaultBuyIn = v; save(); render();
+  }
+  else if(a === "start"){
+    const ids = Object.keys(ui.sel);
+    if(ids.length < 2) return alert("Pick at least 2 players.");
+    S.current = {ts:Date.now(), entries:ids.map(pid => ({pid, buyIn:num(ui.sel[pid])}))};
+    ui.sel = {}; ui.cash = {}; ui.stage = "live"; save(); render();
+  }
+
+  /* --- live --- */
+  else if(a === "rebuy"){
+    const e = S.current.entries.find(x => x.pid === id);
+    e.buyIn = r2(num(e.buyIn) + num(S.defaultBuyIn)); save(); render();
+  }
+  else if(a === "joinLate"){
+    S.current.entries.push({pid:id, buyIn:num(S.defaultBuyIn)}); save(); render();
+  }
+  else if(a === "dropPlayer"){
+    S.current.entries = S.current.entries.filter(x => x.pid !== id);
+    delete ui.cash[id];
+    if(!S.current.entries.length){ S.current = null; ui.stage = "setup"; }
+    save(); render();
+  }
+  else if(a === "cancelGame"){
+    if(!confirm("Discard this game? Nothing will be recorded.")) return;
+    S.current = null; ui.stage = "setup"; ui.cash = {}; save(); render();
+  }
+  else if(a === "toEnd"){ ui.stage = "end"; render(); }
+  else if(a === "backLive"){ ui.stage = "live"; render(); }
+  else if(a === "mode"){
+    const m = el.dataset.m;
+    if(m !== ui.endMode){
+      // keep what's typed meaningful when switching modes
+      S.current.entries.forEach(e => {
+        const v = ui.cash[e.pid];
+        if(v === undefined || v === "") return;
+        ui.cash[e.pid] = m === "net" ? r2(num(v) - num(e.buyIn)) : r2(num(v) + num(e.buyIn));
+      });
+      ui.endMode = m;
+    }
+    render();
+  }
+  else if(a === "finish") finishGame();
+
+  /* --- balances --- */
+  else if(a === "paid"){
+    const amt = num(el.dataset.amt);
+    if(!confirm(nameOf(el.dataset.from) + " paid " + nameOf(el.dataset.to) + " " + fmt(amt) + "?")) return;
+    S.payments.push({id:uid(), ts:Date.now(), from:el.dataset.from, to:el.dataset.to, amount:amt});
+    save(); render();
+  }
+  else if(a === "pay"){
+    const from = $("#payFrom").value, to = $("#payTo").value, amt = num($("#payAmt").value);
+    if(from === to) return alert("Pick two different players.");
+    if(amt <= 0) return alert("Enter an amount.");
+    S.payments.push({id:uid(), ts:Date.now(), from, to, amount:r2(amt)});
+    save(); render();
+  }
+
+  /* --- history --- */
+  else if(a === "delGame"){
+    if(!confirm("Delete this game? Everyone's balances will be recalculated.")) return;
+    S.games = S.games.filter(g => g.id !== id); save(); render();
+  }
+  else if(a === "delPay"){
+    if(!confirm("Delete this payment?")) return;
+    S.payments = S.payments.filter(t => t.id !== id); save(); render();
+  }
+
+  /* --- players --- */
+  else if(a === "addPlayer2"){ const i = $("#newName2"); addPlayer(i.value); i.value = ""; render(); }
+  else if(a === "rename"){
+    const p = P(id), n = prompt("New name for " + p.name, p.name);
+    if(n && n.trim()){ p.name = n.trim(); save(); render(); }
+  }
+  else if(a === "delPlayer"){
+    const p = P(id);
+    if(p.archived){ p.archived = false; save(); return render(); }
+    const bal = balances()[id] || 0;
+    if(Math.abs(bal) > EPS)
+      return alert(p.name + " still has an unsettled balance of " + sign(bal) + ".\nSettle up first, then remove them.");
+    const used = S.games.some(g => g.entries.some(e => e.pid === id)) || S.payments.some(t => t.from === id || t.to === id);
+    if(used){
+      if(!confirm(p.name + " appears in past games, so they'll be archived (hidden from new games) to keep history intact. OK?")) return;
+      p.archived = true;
+    } else {
+      if(!confirm("Remove " + p.name + "?")) return;
+      S.players = S.players.filter(x => x.id !== id);
+    }
+    save(); render();
+  }
+  else if(a === "setDefault"){ S.defaultBuyIn = num($("#defBuy").value); save(); render(); }
+
+  /* --- footer --- */
+  else if(a === "export"){
+    const blob = new Blob([JSON.stringify(S, null, 2)], {type:"application/json"});
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "poker-ledger-" + new Date().toISOString().slice(0,10) + ".json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+  else if(a === "import"){ $("#importFile").click(); }
+  else if(a === "wipe"){
+    if(!confirm("Erase all players, games and balances? This cannot be undone.")) return;
+    if(!confirm("Really erase everything?")) return;
+    S = blank(); ui.sel = {}; ui.cash = {}; ui.stage = "setup"; save(); render();
+  }
+});
+
+function finishGame(){
+  const g = S.current;
+  const missing = g.entries.filter(e => ui.cash[e.pid] === undefined || ui.cash[e.pid] === "");
+  if(missing.length && !confirm(missing.length + " player(s) have no result entered; they'll count as 0. Continue?")) return;
+
+  const diff = endDiff();
+  if(Math.abs(diff) > EPS){
+    const msg = "The numbers don't reconcile — they're " + fmt(diff) + " " + (diff > 0 ? "over" : "under") +
+      " the pot.\n\nSaving anyway will leave that amount floating in the ledger. Save regardless?";
+    if(!confirm(msg)) return;
+  }
+
+  S.games.push({
+    id: uid(),
+    ts: g.ts,
+    entries: g.entries.map(e => ({
+      pid: e.pid,
+      buyIn: r2(num(e.buyIn)),
+      cashOut: r2(ui.endMode === "cash" ? num(ui.cash[e.pid]) : num(e.buyIn) + num(ui.cash[e.pid]))
+    }))
+  });
+
+  const winners = S.games[S.games.length-1].entries
+    .filter(e => e.cashOut - e.buyIn > EPS)
+    .sort((a,b) => (b.cashOut-b.buyIn) - (a.cashOut-a.buyIn));
+
+  S.current = null; ui.stage = "setup"; ui.cash = {}; ui.sel = {};
+  save();
+  ui.tab = "balances";
+  ui.banner = "Game saved." + (winners.length ? " Biggest winner: <b>" + esc(nameOf(winners[0].pid)) + "</b> " +
+    sign(winners[0].cashOut - winners[0].buyIn) + "." : "") + " Here's who pays whom now.";
+  render();
+}
+
+/* -------- live input handling (no re-render, so focus is kept) -------- */
+document.addEventListener("input", function(ev){
+  const t = ev.target;
+  if(t.dataset.buy !== undefined){
+    ui.sel[t.dataset.buy] = t.value;
+    const el = $("#setupTotal"); if(el) el.textContent = fmt(sumSel());
+  }
+  else if(t.dataset.live !== undefined){
+    const e = S.current.entries.find(x => x.pid === t.dataset.live);
+    e.buyIn = num(t.value); save();
+    const el = $("#livePot");
+    if(el) el.textContent = fmt(S.current.entries.reduce((a,x) => a + num(x.buyIn), 0));
+  }
+  else if(t.dataset.cash !== undefined){
+    const pid = t.dataset.cash;
+    ui.cash[pid] = t.value;
+    const e = S.current.entries.find(x => x.pid === pid);
+    const cell = document.querySelector('[data-net="' + pid + '"]');
+    if(cell){ const n = rowNet(e); cell.textContent = sign(n); cell.className = "amt " + cls(n) + " w96"; }
+    const chk = $("#endCheck"); if(chk) chk.innerHTML = endCheckHTML();
+  }
+});
+
+$("#importFile").addEventListener("change", function(ev){
+  const f = ev.target.files[0];
+  if(!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    try{
+      const d = JSON.parse(rd.result);
+      if(!Array.isArray(d.players)) throw new Error("not a ledger file");
+      if(!confirm("Replace everything currently stored with this backup?")) return;
+      S = Object.assign(blank(), d);
+      ui.sel = {}; ui.cash = {}; ui.stage = S.current ? "live" : "setup";
+      save(); render();
+    }catch(e){ alert("Couldn't read that file: " + e.message); }
+  };
+  rd.readAsText(f);
+  ev.target.value = "";
+});
+
+render();
+})();
+</script>
+</body>
+</html>

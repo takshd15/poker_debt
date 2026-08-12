@@ -1,0 +1,25 @@
+{
+  "name": "poker-ledger",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Poker buy-in tracker with cross-game debt netting, backed by Postgres",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "migrate": "node src/migrate.js",
+    "reset": "node src/reset.js",
+    "test": "node --test scripts/ledger.test.js",
+    "smoke": "node scripts/smoke.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.3",
+    "express": "^5.1.0",
+    "pg": "^8.16.3"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

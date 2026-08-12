@@ -1,0 +1,868 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Poker Ledger</title>
+<style>
+  :root{
+    --bg:#0d1014; --card:#151a21; --card2:#1c222b; --line:#28303c;
+    --text:#e6edf3; --muted:#8b98a9; --accent:#2ea86a; --accent-d:#247a50;
+    --pos:#3fb950; --neg:#f85149; --gold:#e3b341;
+    --r:12px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--text);
+    font:15px/1.45 ui-sans-serif,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-text-size-adjust:100%; padding-bottom:40px;
+  }
+  #app{max-width:720px;margin:0 auto;padding:0 14px}
+  header{padding:18px 2px 12px;display:flex;align-items:baseline;gap:10px}
+  header h1{margin:0;font-size:20px;letter-spacing:.3px}
+  header h1 span{color:var(--gold)}
+  header .sub{color:var(--muted);font-size:12px;flex:1}
+  #conn{font-size:11px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted);cursor:pointer}
+  #conn.live{color:var(--pos);border-color:#1d4a30}
+  #conn.down{color:var(--neg);border-color:#55282a}
+  #conn.busy{color:var(--gold);border-color:#544224}
+
+  nav{
+    position:sticky;top:0;z-index:10;background:var(--bg);
+    display:flex;gap:6px;padding:8px 0 10px;border-bottom:1px solid var(--line);margin-bottom:14px;overflow-x:auto;
+  }
+  nav button{
+    flex:1 0 auto;background:var(--card);color:var(--muted);border:1px solid var(--line);
+    padding:9px 12px;border-radius:999px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;
+  }
+  nav button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  nav button .badge{display:inline-block;min-width:18px;padding:0 5px;margin-left:5px;border-radius:9px;background:rgba(255,255,255,.18);font-size:11px}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
+  .card h2{margin:0 0 4px;font-size:15px}
+  .card h2 .r{float:right;font-weight:400;color:var(--muted);font-size:13px}
+  .hint{color:var(--muted);font-size:12.5px;margin:0 0 12px}
+  .sec-title{font-size:11px;letter-spacing:.9px;text-transform:uppercase;color:var(--muted);margin:18px 2px 8px;font-weight:700}
+
+  input,select,button{font-family:inherit;font-size:15px}
+  input[type=text],input[type=number],select{
+    background:var(--card2);border:1px solid var(--line);color:var(--text);
+    padding:10px 11px;border-radius:9px;width:100%;outline:none;
+  }
+  input:focus,select:focus{border-color:var(--accent)}
+  input::placeholder{color:#5d6875}
+  label.fl{display:block;font-size:12px;color:var(--muted);margin:0 0 5px}
+
+  .btn{background:var(--accent);color:#fff;border:0;padding:11px 16px;border-radius:9px;font-weight:650;cursor:pointer}
+  .btn:active{transform:translateY(1px)}
+  .btn.block{width:100%;display:block;padding:14px;font-size:16px}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--text)}
+  .btn.sm{padding:7px 11px;font-size:13px;border-radius:8px}
+  .btn.danger{background:transparent;border:1px solid #55282a;color:var(--neg)}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .row{display:flex;gap:8px;align-items:center}
+  .row.wrap{flex-wrap:wrap}
+  .grow{flex:1;min-width:0}
+
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{background:var(--card2);border:1px solid var(--line);color:var(--muted);padding:8px 13px;border-radius:999px;cursor:pointer;font-size:14px;font-weight:600}
+  .chip.on{background:rgba(46,168,106,.16);border-color:var(--accent);color:var(--text)}
+
+  .prow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .prow:last-child{border-bottom:0}
+  .av{width:34px;height:34px;flex:0 0 34px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;color:#fff;background:var(--accent-d)}
+  .nm{font-weight:600}
+  .sm-m{font-size:12px;color:var(--muted)}
+  .amt{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
+  .pos{color:var(--pos)} .neg{color:var(--neg)} .zero{color:var(--muted)}
+  .w110{width:118px;flex:0 0 118px}
+  .w96{width:96px;flex:0 0 96px}
+
+  .total{display:flex;justify-content:space-between;align-items:center;background:var(--card2);border-radius:10px;padding:12px 14px;margin-top:12px}
+  .total .k{color:var(--muted);font-size:13px}
+  .total .v{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+
+  .settle{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--card2);margin-bottom:8px;flex-wrap:wrap}
+  .settle .arrow{color:var(--muted);font-size:13px}
+  .settle .who{font-weight:650}
+
+  .ok{color:var(--pos)} .warn{color:var(--gold)} .bad{color:var(--neg)}
+  .banner{background:rgba(46,168,106,.13);border:1px solid var(--accent-d);color:#b6e8cd;padding:11px 13px;border-radius:10px;margin-bottom:12px;font-size:13.5px}
+  .banner.err{background:rgba(248,81,73,.12);border-color:#55282a;color:#ffb4b0}
+  .empty{color:var(--muted);text-align:center;padding:26px 10px;font-size:14px}
+  details{border:1px solid var(--line);border-radius:10px;margin-bottom:8px;background:var(--card2)}
+  details summary{padding:11px 13px;cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:10px}
+  details summary::-webkit-details-marker{display:none}
+  details .body{padding:0 13px 12px}
+  footer{margin:26px 0 10px;display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+  footer button{background:none;border:0;color:var(--muted);font-size:12px;cursor:pointer;text-decoration:underline}
+  hr.sep{border:0;border-top:1px solid var(--line);margin:14px 0}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>♠ Poker <span>Ledger</span></h1>
+    <div class="sub">buy-ins &amp; settlements</div>
+    <div id="conn" title="Tap to refresh">connecting…</div>
+  </header>
+  <nav id="tabs"></nav>
+  <main id="main"><div class="empty">Loading…</div></main>
+  <footer>
+    <button data-act="export">Export backup</button>
+    <button data-act="import">Import backup</button>
+    <button data-act="refresh">Refresh</button>
+  </footer>
+</div>
+<input type="file" id="importFile" accept="application/json" hidden>
+
+<script>
+(function(){
+"use strict";
+
+/* ---------------- API client ---------------- */
+const API = "/api";
+
+class ApiError extends Error {
+  constructor(status, body){
+    super(body?.error || ("Request failed (" + status + ")"));
+    this.status = status;
+    this.details = body?.details;
+  }
+}
+
+async function api(method, path, body){
+  setConn("busy");
+  let res;
+  try{
+    res = await fetch(API + path, {
+      method,
+      headers: body !== undefined ? {"content-type":"application/json"} : undefined,
+      body: body !== undefined ? JSON.stringify(body) : undefined
+    });
+  }catch(err){
+    setConn("down");
+    throw new ApiError(0, {error:"Can't reach the server. Is it running?"});
+  }
+  const text = await res.text();
+  let json = null;
+  try{ json = text ? JSON.parse(text) : null; }catch(e){ json = null; }
+  if(!res.ok){ setConn("live"); throw new ApiError(res.status, json); }
+  setConn("live");
+  return json;
+}
+
+function setConn(kind){
+  const el = document.getElementById("conn");
+  if(!el) return;
+  el.className = kind;
+  el.textContent = kind === "live" ? "● connected" : kind === "busy" ? "syncing…" : "● offline";
+}
+
+/* ---------------- state ---------------- */
+let S  = {players:[], games:[], payments:[], adjustments:[], settlement:[], activeGame:null, settings:{defaultBuyIn:500}};
+let ui = {
+  tab:"game", stage:"setup", endMode:"cash", sel:{}, cash:{}, banner:"", bannerErr:false,
+  // backfilling history that wasn't played through the app
+  past:{open:false, mode:"debt", sel:{}}
+};
+
+const defaultBuyIn = () => Number(S.settings?.defaultBuyIn) || 500;
+
+async function refresh(){
+  S = await api("GET", "/state");
+  if(S.activeGame){ if(ui.stage === "setup") ui.stage = "live"; }
+  else ui.stage = "setup";
+  render();
+}
+
+/* ---------------- helpers ---------------- */
+const EPS  = 0.005;
+const r2   = n => Math.round((n + Number.EPSILON) * 100) / 100;
+const num  = v => { const n = parseFloat(v); return isFinite(n) ? n : 0; };
+const esc  = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt  = n => "₹" + Math.abs(r2(n)).toLocaleString("en-IN",{maximumFractionDigits:2});
+const sign = n => (n > EPS ? "+" : n < -EPS ? "−" : "") + fmt(n);
+const cls  = n => n > EPS ? "pos" : n < -EPS ? "neg" : "zero";
+const P    = id => S.players.find(p => p.playerId === id) || {playerId:id, name:"(unknown)"};
+const nameOf = id => P(id).name;
+const initials = n => n.trim().split(/\s+/).slice(0,2).map(w => w[0]).join("").toUpperCase() || "?";
+const dateStr = ts => new Date(ts).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"});
+function color(id){ let h = 0; for(const c of String(id)) h = (h*31 + c.charCodeAt(0)) % 360; return `hsl(${h} 42% 34%)`; }
+const av = (id, name) => `<div class="av" style="background:${color(id)}">${esc(initials(name || nameOf(id)))}</div>`;
+
+function flash(msg, isErr){ ui.banner = msg; ui.bannerErr = !!isErr; }
+
+/** Wrap an action so API errors surface as a banner instead of dying silently. */
+function guard(fn){
+  return async function(...args){
+    try{ await fn(...args); }
+    catch(err){
+      if(err instanceof ApiError){ flash(esc(err.message), true); render(); }
+      else { console.error(err); flash("Something went wrong: " + esc(err.message), true); render(); }
+    }
+  };
+}
+
+/* ---------------- render ---------------- */
+const $ = s => document.querySelector(s);
+const main = $("#main");
+
+function render(){
+  const n = S.settlement.length;
+  $("#tabs").innerHTML = [
+    ["game","Game"],
+    ["balances","Balances" + (n ? `<span class="badge">${n}</span>` : "")],
+    ["history","History"],
+    ["players","Players"]
+  ].map(([k,l]) => `<button data-tab="${k}" class="${ui.tab===k?"on":""}">${l}</button>`).join("");
+
+  main.innerHTML =
+    (ui.banner ? `<div class="banner ${ui.bannerErr?"err":""}">${ui.banner}</div>` : "") +
+    ({game:renderGame, balances:renderBalances, history:renderHistory, players:renderPlayers}[ui.tab])();
+  ui.banner = ""; ui.bannerErr = false;
+}
+
+/* ---------- TAB: game ---------- */
+function renderGame(){
+  if(!S.activeGame) return renderSetup();
+  return ui.stage === "end" ? renderEnd() : renderLive();
+}
+
+const sumSel = () => Object.values(ui.sel).reduce((a,b) => a + num(b), 0);
+
+function renderSetup(){
+  const roster = S.players.filter(p => !p.archived);
+  return `
+  <div class="card">
+    <h2>New game</h2>
+    <p class="hint">Pick who's playing, set each buy-in, then start.</p>
+    ${roster.length ? `<div class="chips">${roster.map(p => `
+      <div class="chip ${ui.sel[p.playerId]!==undefined?"on":""}" data-act="toggle" data-id="${p.playerId}">${esc(p.name)}</div>`).join("")}
+    </div>` : `<div class="empty">No players yet — add some below.</div>`}
+    <div class="row" style="margin-top:12px">
+      <input class="grow" type="text" id="newName" placeholder="Add a new player by name" autocomplete="off">
+      <button class="btn" data-act="addPlayer">Add</button>
+    </div>
+  </div>
+
+  ${Object.keys(ui.sel).length ? `
+  <div class="card">
+    <h2>Buy-ins <span class="r">${Object.keys(ui.sel).length} playing</span></h2>
+    <div class="row" style="margin:10px 0 4px">
+      <input class="grow" type="number" inputmode="decimal" id="allBuy" placeholder="Same buy-in for everyone" value="${defaultBuyIn()}">
+      <button class="btn ghost sm" data-act="applyAll">Apply</button>
+    </div>
+    <hr class="sep">
+    ${Object.keys(ui.sel).map(id => `
+      <div class="prow">
+        ${av(id)}
+        <div class="grow nm">${esc(nameOf(id))}</div>
+        <input class="w110" type="number" inputmode="decimal" data-buy="${id}" value="${ui.sel[id]}" placeholder="0">
+      </div>`).join("")}
+    <div class="total"><span class="k">Total pot</span><span class="v" id="setupTotal">${fmt(sumSel())}</span></div>
+    <button class="btn block" style="margin-top:12px" data-act="start">Start game</button>
+  </div>` : ""}`;
+}
+
+function renderLive(){
+  const g = S.activeGame;
+  const others = S.players.filter(p => !p.archived && !g.entries.some(e => e.playerId === p.playerId));
+  return `
+  <div class="card">
+    <h2>Game in progress <span class="r">${dateStr(g.startedAt)}</span></h2>
+    <p class="hint">Tap <b>+${fmt(defaultBuyIn())}</b> for a re-buy, or edit any amount directly. Everyone on this ledger sees the same table.</p>
+    ${g.entries.map(e => `
+      <div class="prow">
+        ${av(e.playerId, e.name)}
+        <div class="grow"><div class="nm">${esc(e.name)}</div></div>
+        <button class="btn ghost sm" data-act="rebuy" data-id="${e.playerId}">+${fmt(defaultBuyIn())}</button>
+        <input class="w96" type="number" inputmode="decimal" data-live="${e.playerId}" value="${e.buyIn}">
+        <button class="btn sm danger" data-act="dropPlayer" data-id="${e.playerId}">✕</button>
+      </div>`).join("")}
+    <div class="total"><span class="k">Total buy-ins on the table</span><span class="v" id="livePot">${fmt(g.totalBuyIn)}</span></div>
+  </div>
+
+  ${others.length ? `
+  <div class="card">
+    <h2>Late joiner?</h2>
+    <div class="chips" style="margin-top:8px">
+      ${others.map(p => `<div class="chip" data-act="joinLate" data-id="${p.playerId}">+ ${esc(p.name)}</div>`).join("")}
+    </div>
+  </div>` : ""}
+
+  <button class="btn block" data-act="toEnd">End game &amp; enter results</button>
+  <button class="btn ghost block" style="margin-top:8px" data-act="cancelGame">Cancel this game</button>`;
+}
+
+function rowNet(e){
+  const v = ui.cash[e.playerId];
+  if(v === undefined || v === "") return 0;
+  return ui.endMode === "cash" ? num(v) - num(e.buyIn) : num(v);
+}
+const endDiff = () => r2(S.activeGame.entries.reduce((a,e) => a + rowNet(e), 0));
+function endCheckHTML(){
+  const d = endDiff();
+  if(Math.abs(d) < EPS) return `<span class="ok">balanced ✓</span>`;
+  return `<span class="warn">${d > 0 ? "+" : "−"}${fmt(d)} off</span>`;
+}
+
+function renderEnd(){
+  const g = S.activeGame;
+  const isCash = ui.endMode === "cash";
+  return `
+  <div class="card">
+    <h2>Results <span class="r">pot ${fmt(g.totalBuyIn)}</span></h2>
+    <p class="hint">${isCash
+      ? "Enter the cash each player walked away with."
+      : "Enter each player's profit or loss. Use a minus sign for a loss (e.g. -300)."}</p>
+    <div class="chips" style="margin-bottom:12px">
+      <div class="chip ${isCash?"on":""}" data-act="mode" data-m="cash">Final cash-out</div>
+      <div class="chip ${!isCash?"on":""}" data-act="mode" data-m="net">Won / lost</div>
+    </div>
+    ${g.entries.map(e => `
+      <div class="prow">
+        ${av(e.playerId, e.name)}
+        <div class="grow">
+          <div class="nm">${esc(e.name)}</div>
+          <div class="sm-m">bought in ${fmt(e.buyIn)}</div>
+        </div>
+        <div class="amt ${cls(rowNet(e))} w96" style="text-align:right" data-net="${e.playerId}">${sign(rowNet(e))}</div>
+        <input class="w110" type="number" inputmode="decimal" data-cash="${e.playerId}"
+               value="${ui.cash[e.playerId] !== undefined ? ui.cash[e.playerId] : ""}"
+               placeholder="${isCash ? "0" : "+ / −"}">
+      </div>`).join("")}
+    <div class="total">
+      <span class="k">${isCash ? "Chips counted" : "Wins + losses"}</span>
+      <span class="v" id="endCheck">${endCheckHTML()}</span>
+    </div>
+    <button class="btn block" style="margin-top:12px" data-act="finish">Save game &amp; settle up</button>
+    <button class="btn ghost block" style="margin-top:8px" data-act="backLive">← Back</button>
+  </div>`;
+}
+
+/* ---------- TAB: balances ---------- */
+function renderBalances(){
+  const plan = S.settlement;
+  const people = S.players.filter(p => !p.archived || Math.abs(p.balance) > EPS);
+  return `
+  <div class="card">
+    <h2>Who pays whom <span class="r">${plan.length} transfer${plan.length===1?"":"s"}</span></h2>
+    <p class="hint">Carried over from every game so far. Old debts are automatically redirected —
+      if someone owes you and you owe someone else, they just pay them directly.</p>
+    ${plan.length ? plan.map(t => `
+      <div class="settle">
+        ${av(t.fromPlayerId, t.fromName)}
+        <div class="grow">
+          <span class="who">${esc(t.fromName)}</span>
+          <span class="arrow"> pays </span>
+          <span class="who">${esc(t.toName)}</span>
+        </div>
+        <div class="amt">${fmt(t.amount)}</div>
+        <button class="btn sm" data-act="paid" data-from="${t.fromPlayerId}" data-to="${t.toPlayerId}" data-amt="${t.amount}">Paid</button>
+      </div>`).join("")
+    : `<div class="empty">All square. Nobody owes anybody. ♠</div>`}
+  </div>
+
+  <div class="card">
+    <h2>Standings</h2>
+    <p class="hint">Lifetime net across all recorded games and payments.</p>
+    ${people.length ? people.map(p => `
+      <div class="prow">
+        ${av(p.playerId, p.name)}
+        <div class="grow">
+          <div class="nm">${esc(p.name)}</div>
+          <div class="sm-m">${p.balance > EPS ? "is owed" : p.balance < -EPS ? "owes" : "settled up"} · ${p.gamesPlayed} game${p.gamesPlayed===1?"":"s"}</div>
+        </div>
+        <div class="amt ${cls(p.balance)}">${sign(p.balance)}</div>
+      </div>`).join("") : `<div class="empty">No players yet.</div>`}
+  </div>
+
+  <div class="card">
+    <h2>Record a payment</h2>
+    <p class="hint">Someone handed over cash outside the settlement list? Log it here.</p>
+    <div class="row wrap">
+      <div class="grow" style="min-width:120px"><label class="fl">From</label>${sel("payFrom")}</div>
+      <div class="grow" style="min-width:120px"><label class="fl">To</label>${sel("payTo")}</div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <div class="grow"><label class="fl">Amount</label><input type="number" inputmode="decimal" id="payAmt" placeholder="0"></div>
+      <button class="btn" style="align-self:flex-end" data-act="pay">Record</button>
+    </div>
+  </div>`;
+}
+const sel = id => `<select id="${id}">${S.players.map(p => `<option value="${p.playerId}">${esc(p.name)}</option>`).join("")}</select>`;
+
+/* ---------- TAB: history ---------- */
+
+/** Reconciliation running total for the "past game" form. */
+function pastGameDiff(){
+  const rows = Object.values(ui.past.sel);
+  return r2(rows.reduce((a,e) => a + (num(e.cashOut) - num(e.buyIn)), 0));
+}
+function pastCheckHTML(){
+  const d = pastGameDiff();
+  if(Math.abs(d) < EPS) return `<span class="ok">balanced ✓</span>`;
+  return `<span class="warn">${d > 0 ? "+" : "−"}${fmt(d)} off</span>`;
+}
+
+function renderPastPanel(){
+  const roster = S.players.filter(p => !p.archived);
+  const isDebt = ui.past.mode === "debt";
+
+  if(!ui.past.open){
+    return `<div class="card">
+      <h2>Missed a night?</h2>
+      <p class="hint" style="margin-bottom:0">Add history that wasn't played through this app — an old IOU,
+        or a whole game someone else hosted. It gets netted against everything else automatically.</p>
+      <button class="btn block" style="margin-top:12px" data-act="pastOpen">Add past history</button>
+    </div>`;
+  }
+
+  if(!roster.length){
+    return `<div class="card"><h2>Add past history</h2>
+      <div class="empty">Add some players first.</div>
+      <button class="btn ghost block" data-act="pastClose">Close</button></div>`;
+  }
+
+  return `
+  <div class="card">
+    <h2>Add past history</h2>
+    <div class="chips" style="margin:10px 0 12px">
+      <div class="chip ${isDebt?"on":""}" data-act="pastMode" data-m="debt">Just a debt</div>
+      <div class="chip ${!isDebt?"on":""}" data-act="pastMode" data-m="game">A whole game</div>
+    </div>
+
+    ${isDebt ? `
+      <p class="hint">Record that one person owes another, without game details.</p>
+      <div class="row wrap">
+        <div class="grow" style="min-width:120px"><label class="fl">Who owes</label>${sel("adjDebtor")}</div>
+        <div class="grow" style="min-width:120px"><label class="fl">Owes whom</label>${sel("adjCreditor")}</div>
+      </div>
+      <div class="row wrap" style="margin-top:10px">
+        <div class="grow" style="min-width:110px"><label class="fl">Amount</label>
+          <input type="number" inputmode="decimal" id="adjAmt" placeholder="0"></div>
+        <div class="grow" style="min-width:140px"><label class="fl">When (optional)</label>
+          <input type="date" id="adjDate"></div>
+      </div>
+      <div style="margin-top:10px"><label class="fl">Note (optional)</label>
+        <input type="text" id="adjNote" placeholder="e.g. game at Om's place"></div>
+      <button class="btn block" style="margin-top:12px" data-act="addAdjustment">Record this debt</button>
+    ` : `
+      <p class="hint">Enter a full game that happened earlier. Pick who played, then their buy-in and what they walked away with.</p>
+      <div style="margin-bottom:12px"><label class="fl">When</label><input type="date" id="pastDate"></div>
+      <div class="chips">
+        ${roster.map(p => `
+          <div class="chip ${ui.past.sel[p.playerId]?"on":""}" data-act="pastToggle" data-id="${p.playerId}">${esc(p.name)}</div>`).join("")}
+      </div>
+      ${Object.keys(ui.past.sel).length ? `
+        <hr class="sep">
+        <div class="row sm-m" style="padding:0 0 4px">
+          <div class="grow"></div>
+          <div class="w96" style="text-align:center">Buy-in</div>
+          <div class="w96" style="text-align:center">Cash-out</div>
+        </div>
+        ${Object.keys(ui.past.sel).map(id => `
+          <div class="prow">
+            ${av(id)}
+            <div class="grow nm">${esc(nameOf(id))}</div>
+            <input class="w96" type="number" inputmode="decimal" data-past-buy="${id}" value="${ui.past.sel[id].buyIn}" placeholder="0">
+            <input class="w96" type="number" inputmode="decimal" data-past-cash="${id}" value="${ui.past.sel[id].cashOut}" placeholder="0">
+          </div>`).join("")}
+        <div class="total">
+          <span class="k">Cash-outs vs buy-ins</span>
+          <span class="v" id="pastCheck">${pastCheckHTML()}</span>
+        </div>
+        <button class="btn block" style="margin-top:12px" data-act="addPastGame">Save this game</button>
+      ` : `<div class="empty">Pick at least 2 players.</div>`}
+    `}
+    <button class="btn ghost block" style="margin-top:8px" data-act="pastClose">Close</button>
+  </div>`;
+}
+
+function renderHistory(){
+  return `
+  ${renderPastPanel()}
+
+  <div class="sec-title">Games</div>
+  ${S.games.length ? S.games.map(g => `
+    <details>
+      <summary>
+        <span><b>${dateStr(g.playedAt)}</b> <span class="sm-m">· ${g.playerCount} players</span></span>
+        <span class="amt sm-m">pot ${fmt(g.totalBuyIn)}</span>
+      </summary>
+      <div class="body">
+        ${g.entries.map(e => `
+          <div class="prow">
+            ${av(e.playerId, e.name)}
+            <div class="grow">
+              <div class="nm">${esc(e.name)}</div>
+              <div class="sm-m">in ${fmt(e.buyIn)} · out ${fmt(e.cashOut)}</div>
+            </div>
+            <div class="amt ${cls(e.net)}">${sign(e.net)}</div>
+          </div>`).join("")}
+        <button class="btn sm danger" style="margin-top:10px" data-act="delGame" data-id="${g.id}">Delete this game</button>
+      </div>
+    </details>`).join("") : `<div class="empty">No games recorded yet.</div>`}
+
+  ${S.adjustments.length ? `
+  <div class="sec-title">Manually recorded debts</div>
+  ${S.adjustments.map(a => `
+    <div class="settle">
+      ${av(a.debtorId, a.debtorName)}
+      <div class="grow">
+        <span class="who">${esc(a.debtorName)}</span> <span class="arrow">owes</span>
+        <span class="who">${esc(a.creditorName)}</span>
+        <div class="sm-m">${dateStr(a.occurredAt)}${a.note ? " · " + esc(a.note) : ""}</div>
+      </div>
+      <div class="amt">${fmt(a.amount)}</div>
+      <button class="btn sm danger" data-act="delAdj" data-id="${a.id}">✕</button>
+    </div>`).join("")}` : ""}
+
+  <div class="sec-title">Payments</div>
+  ${S.payments.length ? S.payments.map(t => `
+    <div class="settle">
+      ${av(t.fromPlayerId, t.fromName)}
+      <div class="grow">
+        <span class="who">${esc(t.fromName)}</span> <span class="arrow">paid</span>
+        <span class="who">${esc(t.toName)}</span>
+        <div class="sm-m">${dateStr(t.paidAt)}</div>
+      </div>
+      <div class="amt">${fmt(t.amount)}</div>
+      <button class="btn sm danger" data-act="delPay" data-id="${t.id}">✕</button>
+    </div>`).join("") : `<div class="empty">No payments recorded yet.</div>`}`;
+}
+
+/* ---------- TAB: players ---------- */
+function renderPlayers(){
+  return `
+  <div class="card">
+    <h2>Add a player</h2>
+    <div class="row" style="margin-top:10px">
+      <input class="grow" type="text" id="newName2" placeholder="Name" autocomplete="off">
+      <button class="btn" data-act="addPlayer2">Add</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Roster <span class="r">${S.players.length} total</span></h2>
+    ${S.players.length ? S.players.map(p => `
+      <div class="prow">
+        ${av(p.playerId, p.name)}
+        <div class="grow">
+          <div class="nm">${esc(p.name)} ${p.archived ? '<span class="sm-m">· archived</span>' : ""}</div>
+          <div class="sm-m">${p.gamesPlayed} games · net <span class="${cls(p.balance)}">${sign(p.balance)}</span></div>
+        </div>
+        <button class="btn ghost sm" data-act="rename" data-id="${p.playerId}">Rename</button>
+        <button class="btn sm danger" data-act="delPlayer" data-id="${p.playerId}" data-arch="${p.archived}">${p.archived ? "Restore" : "Remove"}</button>
+      </div>`).join("") : `<div class="empty">Nobody on the roster yet.</div>`}
+  </div>
+  <div class="card">
+    <h2>Default buy-in</h2>
+    <p class="hint">Used for the re-buy button and pre-filled on new games.</p>
+    <div class="row">
+      <input class="grow" type="number" inputmode="decimal" id="defBuy" value="${defaultBuyIn()}">
+      <button class="btn" data-act="setDefault">Save</button>
+    </div>
+  </div>`;
+}
+
+/* ---------------- actions ---------------- */
+document.addEventListener("click", guard(async function(ev){
+  const tabBtn = ev.target.closest("[data-tab]");
+  if(tabBtn){ ui.tab = tabBtn.dataset.tab; render(); return; }
+
+  const el = ev.target.closest("[data-act]");
+  if(!el) return;
+  const a = el.dataset.act, id = el.dataset.id;
+
+  /* --- setup --- */
+  if(a === "toggle"){
+    if(ui.sel[id] !== undefined) delete ui.sel[id];
+    else ui.sel[id] = defaultBuyIn();
+    render();
+  }
+  else if(a === "addPlayer" || a === "addPlayer2"){
+    const inp = $(a === "addPlayer" ? "#newName" : "#newName2");
+    const name = inp.value.trim();
+    if(!name) return;
+    const created = await api("POST", "/players", {name});
+    inp.value = "";
+    await refresh();
+    if(a === "addPlayer") ui.sel[created.id] = defaultBuyIn();
+    render();
+  }
+  else if(a === "applyAll"){
+    const v = num($("#allBuy").value);
+    Object.keys(ui.sel).forEach(k => ui.sel[k] = v);
+    await api("PUT", "/settings", {defaultBuyIn: v});
+    S.settings.defaultBuyIn = v;
+    render();
+  }
+  else if(a === "start"){
+    const ids = Object.keys(ui.sel);
+    if(ids.length < 2) return alert("Pick at least 2 players.");
+    await api("POST", "/active-game", {entries: ids.map(playerId => ({playerId, buyIn: num(ui.sel[playerId])}))});
+    ui.sel = {}; ui.cash = {}; ui.stage = "live";
+    await refresh();
+  }
+
+  /* --- live --- */
+  else if(a === "rebuy"){
+    S.activeGame = await api("PATCH", "/active-game", {action:"rebuy", playerId:id, amount:defaultBuyIn()});
+    render();
+  }
+  else if(a === "joinLate"){
+    S.activeGame = await api("PATCH", "/active-game", {action:"addPlayer", playerId:id, amount:defaultBuyIn()});
+    render();
+  }
+  else if(a === "dropPlayer"){
+    if(S.activeGame.entries.length <= 2){
+      if(!confirm("A game needs 2 players. Removing this one will cancel the game. Continue?")) return;
+      await api("DELETE", "/active-game");
+      ui.cash = {}; ui.stage = "setup";
+      return refresh();
+    }
+    S.activeGame = await api("PATCH", "/active-game", {action:"removePlayer", playerId:id});
+    delete ui.cash[id];
+    render();
+  }
+  else if(a === "cancelGame"){
+    if(!confirm("Discard this game? Nothing will be recorded.")) return;
+    await api("DELETE", "/active-game");
+    ui.cash = {}; ui.stage = "setup";
+    await refresh();
+  }
+  else if(a === "toEnd"){ ui.stage = "end"; render(); }
+  else if(a === "backLive"){ ui.stage = "live"; render(); }
+  else if(a === "mode"){
+    const m = el.dataset.m;
+    if(m !== ui.endMode){
+      // keep whatever's typed meaningful when switching between the two modes
+      S.activeGame.entries.forEach(e => {
+        const v = ui.cash[e.playerId];
+        if(v === undefined || v === "") return;
+        ui.cash[e.playerId] = m === "net" ? r2(num(v) - num(e.buyIn)) : r2(num(v) + num(e.buyIn));
+      });
+      ui.endMode = m;
+    }
+    render();
+  }
+  else if(a === "finish") await finishGame();
+
+  /* --- balances --- */
+  else if(a === "paid"){
+    const amt = num(el.dataset.amt);
+    if(!confirm(nameOf(el.dataset.from) + " paid " + nameOf(el.dataset.to) + " " + fmt(amt) + "?")) return;
+    await api("POST", "/payments", {fromPlayerId: el.dataset.from, toPlayerId: el.dataset.to, amount: amt});
+    flash("Payment recorded.");
+    await refresh();
+  }
+  else if(a === "pay"){
+    const from = $("#payFrom").value, to = $("#payTo").value, amt = num($("#payAmt").value);
+    if(from === to) return alert("Pick two different players.");
+    if(amt <= 0) return alert("Enter an amount.");
+    await api("POST", "/payments", {fromPlayerId: from, toPlayerId: to, amount: amt});
+    flash("Payment recorded.");
+    await refresh();
+  }
+
+  /* --- backfilling past history --- */
+  else if(a === "pastOpen"){ ui.past.open = true; render(); }
+  else if(a === "pastClose"){ ui.past = {open:false, mode:"debt", sel:{}}; render(); }
+  else if(a === "pastMode"){ ui.past.mode = el.dataset.m; render(); }
+  else if(a === "pastToggle"){
+    if(ui.past.sel[id]) delete ui.past.sel[id];
+    else ui.past.sel[id] = {buyIn: defaultBuyIn(), cashOut: 0};
+    render();
+  }
+  else if(a === "addAdjustment"){
+    const debtorId = $("#adjDebtor").value, creditorId = $("#adjCreditor").value;
+    const amount = num($("#adjAmt").value);
+    if(debtorId === creditorId) return alert("Pick two different players.");
+    if(amount <= 0) return alert("Enter an amount.");
+    const when = $("#adjDate").value;
+    await api("POST", "/adjustments", {
+      debtorId, creditorId, amount,
+      note: $("#adjNote").value.trim() || null,
+      occurredAt: when ? new Date(when + "T12:00:00").toISOString() : null
+    });
+    ui.past = {open:false, mode:"debt", sel:{}};
+    flash(`Recorded: ${esc(nameOf(debtorId))} owes ${esc(nameOf(creditorId))} ${fmt(amount)}.`);
+    await refresh();
+  }
+  else if(a === "addPastGame"){
+    const ids = Object.keys(ui.past.sel);
+    if(ids.length < 2) return alert("Pick at least 2 players.");
+    const entries = ids.map(playerId => ({
+      playerId,
+      buyIn: num(ui.past.sel[playerId].buyIn),
+      cashOut: num(ui.past.sel[playerId].cashOut)
+    }));
+    const when = $("#pastDate").value;
+    const body = {entries, playedAt: when ? new Date(when + "T20:00:00").toISOString() : null};
+
+    try{
+      await api("POST", "/games", body);
+    }catch(err){
+      if(err.status === 422 && err.details){
+        const d = err.details.difference;
+        if(!confirm("Cash-outs are " + fmt(d) + " " + (d > 0 ? "over" : "under") +
+                    " the buy-ins.\n\nSave anyway? That amount will stay floating in the ledger."))
+          return;
+        await api("POST", "/games", {...body, allowUnbalanced:true});
+      } else throw err;
+    }
+    ui.past = {open:false, mode:"debt", sel:{}};
+    flash("Past game recorded.");
+    await refresh();
+  }
+  else if(a === "delAdj"){
+    if(!confirm("Delete this recorded debt? Balances will be recalculated.")) return;
+    await api("DELETE", "/adjustments/" + id);
+    await refresh();
+  }
+
+  /* --- history --- */
+  else if(a === "delGame"){
+    if(!confirm("Delete this game? Everyone's balances will be recalculated.")) return;
+    await api("DELETE", "/games/" + id);
+    await refresh();
+  }
+  else if(a === "delPay"){
+    if(!confirm("Delete this payment?")) return;
+    await api("DELETE", "/payments/" + id);
+    await refresh();
+  }
+
+  /* --- players --- */
+  else if(a === "rename"){
+    const p = P(id), n = prompt("New name for " + p.name, p.name);
+    if(!n || !n.trim()) return;
+    await api("PATCH", "/players/" + id, {name: n.trim()});
+    await refresh();
+  }
+  else if(a === "delPlayer"){
+    if(el.dataset.arch === "true"){
+      await api("PATCH", "/players/" + id, {archived:false});
+      return refresh();
+    }
+    if(!confirm("Remove " + nameOf(id) + "?")) return;
+    const out = await api("DELETE", "/players/" + id);
+    if(out.archived) flash(esc(out.message));
+    await refresh();
+  }
+  else if(a === "setDefault"){
+    await api("PUT", "/settings", {defaultBuyIn: num($("#defBuy").value)});
+    flash("Default buy-in saved.");
+    await refresh();
+  }
+
+  /* --- footer --- */
+  else if(a === "refresh"){ await refresh(); }
+  else if(a === "export"){
+    const data = await api("GET", "/export");
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], {type:"application/json"}));
+    link.download = "poker-ledger-" + new Date().toISOString().slice(0,10) + ".json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+  else if(a === "import"){ $("#importFile").click(); }
+}));
+
+const finishGame = guard(async function(){
+  const g = S.activeGame;
+  const missing = g.entries.filter(e => ui.cash[e.playerId] === undefined || ui.cash[e.playerId] === "");
+  if(missing.length && !confirm(missing.length + " player(s) have no result entered; they'll count as 0. Continue?")) return;
+
+  const results = g.entries.map(e => ui.endMode === "cash"
+    ? {playerId: e.playerId, cashOut: num(ui.cash[e.playerId])}
+    : {playerId: e.playerId, net: num(ui.cash[e.playerId])});
+
+  let saved;
+  try{
+    saved = await api("POST", "/active-game/finish", {results});
+  }catch(err){
+    if(err.status === 422 && err.details){
+      const d = err.details.difference;
+      const msg = "The numbers don't reconcile — they're " + fmt(d) + " " + (d > 0 ? "over" : "under") +
+        " the pot.\n\nSaving anyway will leave that amount floating in the ledger. Save regardless?";
+      if(!confirm(msg)) return;
+      saved = await api("POST", "/active-game/finish", {results, allowUnbalanced:true});
+    } else throw err;
+  }
+
+  const best = saved.entries.filter(e => e.net > EPS).sort((a,b) => b.net - a.net)[0];
+  ui.stage = "setup"; ui.cash = {}; ui.sel = {}; ui.tab = "balances";
+  await refresh();
+  flash("Game saved." + (best ? " Biggest winner: <b>" + esc(best.name) + "</b> " + sign(best.net) + "." : "") +
+        " Here's who pays whom now.");
+  render();
+});
+
+/* -------- inputs: update in place so typing never loses focus -------- */
+let liveTimer = null;
+
+document.addEventListener("input", function(ev){
+  const t = ev.target;
+
+  if(t.dataset.buy !== undefined){
+    ui.sel[t.dataset.buy] = t.value;
+    const el = $("#setupTotal"); if(el) el.textContent = fmt(sumSel());
+  }
+  else if(t.dataset.live !== undefined){
+    const pid = t.dataset.live;
+    const entry = S.activeGame.entries.find(e => e.playerId === pid);
+    entry.buyIn = num(t.value);
+    S.activeGame.totalBuyIn = r2(S.activeGame.entries.reduce((a,e) => a + e.buyIn, 0));
+    const el = $("#livePot"); if(el) el.textContent = fmt(S.activeGame.totalBuyIn);
+    // debounce so one PATCH lands per pause, not per keystroke
+    clearTimeout(liveTimer);
+    liveTimer = setTimeout(guard(async () => {
+      await api("PATCH", "/active-game", {action:"setBuyIn", playerId:pid, amount:entry.buyIn});
+    }), 500);
+  }
+  else if(t.dataset.pastBuy !== undefined || t.dataset.pastCash !== undefined){
+    const pid = t.dataset.pastBuy ?? t.dataset.pastCash;
+    const key = t.dataset.pastBuy !== undefined ? "buyIn" : "cashOut";
+    ui.past.sel[pid][key] = t.value;
+    const el = $("#pastCheck"); if(el) el.innerHTML = pastCheckHTML();
+  }
+  else if(t.dataset.cash !== undefined){
+    const pid = t.dataset.cash;
+    ui.cash[pid] = t.value;
+    const e = S.activeGame.entries.find(x => x.playerId === pid);
+    const cell = document.querySelector('[data-net="' + pid + '"]');
+    if(cell){ const n = rowNet(e); cell.textContent = sign(n); cell.className = "amt " + cls(n) + " w96"; }
+    const chk = $("#endCheck"); if(chk) chk.innerHTML = endCheckHTML();
+  }
+});
+
+$("#importFile").addEventListener("change", guard(async function(ev){
+  const f = ev.target.files[0];
+  ev.target.value = "";
+  if(!f) return;
+  const text = await f.text();
+  const data = JSON.parse(text);
+  if(!confirm("Replace everything currently in the database with this backup?")) return;
+  const out = await api("POST", "/import", data);
+  flash(`Imported ${out.players} players, ${out.games} games, ${out.payments} payments.`);
+  await refresh();
+}));
+
+// Someone else at the table may have changed things while this tab was hidden.
+document.addEventListener("visibilitychange", () => {
+  if(!document.hidden) refresh().catch(() => {});
+});
+$("#conn").addEventListener("click", () => refresh().catch(() => {}));
+
+refresh().catch(err => {
+  main.innerHTML = `<div class="banner err">${esc(err.message)}<br><br>
+    Start it with <b>npm start</b> in the project folder, then tap Refresh.</div>`;
+  setConn("down");
+});
+})();
+</script>
+</body>
+</html>
